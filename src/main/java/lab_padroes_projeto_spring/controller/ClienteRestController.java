@@ -5,8 +5,9 @@ import lab_padroes_projeto_spring.service.ClienteService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.util.Optional;
+import java.net.URI;
 
 /**
  * Esse {@link RestController} representa nossa <b>Facede</b>, pois abstrai toda
@@ -28,14 +29,18 @@ public class ClienteRestController {
     }
 
     @GetMapping("{id}")
-    public ResponseEntity<Optional<Cliente>> buscarPorId(@PathVariable Long id){
-        return ResponseEntity.ok(clienteService.buscarPorId(id));
+    public ResponseEntity<Cliente> buscarPorId(@PathVariable Long id){
+        return ResponseEntity.of(clienteService.buscarPorId(id));
     }
 
     @PostMapping
     public ResponseEntity<Cliente> inserir(@RequestBody Cliente cliente){
         clienteService.insert(cliente);
-        return ResponseEntity.ok(cliente);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(cliente.getId())
+                .toUri();
+        return ResponseEntity.created(location).body(cliente);
     }
 
     @PutMapping("{id}")

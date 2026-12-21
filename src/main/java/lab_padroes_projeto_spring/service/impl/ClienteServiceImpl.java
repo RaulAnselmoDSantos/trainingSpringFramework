@@ -1,13 +1,15 @@
 package lab_padroes_projeto_spring.service.impl;
 
 import lab_padroes_projeto_spring.model.Cliente;
-import lab_padroes_projeto_spring.model.ClienteRepository;
+import lab_padroes_projeto_spring.repository.ClienteRepository;
 import lab_padroes_projeto_spring.model.Endereco;
-import lab_padroes_projeto_spring.model.EnderecoRepository;
+import lab_padroes_projeto_spring.repository.EnderecoRepository;
 import lab_padroes_projeto_spring.service.ClienteService;
 import lab_padroes_projeto_spring.service.ViaCepService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -45,6 +47,7 @@ public class ClienteServiceImpl implements ClienteService {
 
     @Override
     public void insert(Cliente cliente) {
+        cliente.setId(null); // POST Sempre criando um registro novo
         saveEnderecoClienteByCEP(cliente);
     }
 
@@ -52,10 +55,12 @@ public class ClienteServiceImpl implements ClienteService {
     @Override
     public void atualizar(Long id, Cliente cliente) {
         // Buscar Cliente por ID, caso exista
-        Optional<Cliente> CbyId = clienteRepository.findById(id);
-        if (CbyId.isPresent()) {
-            saveEnderecoClienteByCEP(cliente);
+        if (!clienteRepository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente não encontrado");
         }
+        // Id da URL prevalece
+        cliente.setId(id);
+        saveEnderecoClienteByCEP(cliente);
     }
 
     @Override
@@ -63,16 +68,32 @@ public class ClienteServiceImpl implements ClienteService {
         clienteRepository.deleteById(id);
     }
     private void saveEnderecoClienteByCEP(Cliente cliente) {
+        // Verifica se o endereço é null ou {} no json
+        if (cliente.getEndereco() == null || cliente.getEndereco().getCep() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o CEP do endereço");
+        }
         // Verificar se o Endereço do cliente já existe (pelo CEP)
-        String cep = cliente.getEndereco().getCep();
+        String cep = formaterCep(cliente.getEndereco().getCep());
+        // Formato errado: nem consulta o banco ou o ViaCEP
+        if (!cep.matches("\\d{5}-\\d{3}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CEP deve ter 8 dígitos");
+        }
         Endereco endereco = enderecoRepository.findById(cep).orElseGet(() -> {
             // Caso não exista, integrar com o ViaCEP e persistir o retorno
-            Endereco novoEndereco = ViaCepService.consultarCep(cep);
-            enderecoRepository.save(novoEndereco);
-            return novoEndereco;
+            Endereco novoEndereco = ViaCepService.consultarCep(cep.replace("-", ""));
+            // CEP inexistente: o ViaCEP responde sem o campo "cep"
+            if (novoEndereco.getCep() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CEP não encontrado");
+            }
+            return enderecoRepository.save(novoEndereco);
         });
         cliente.setEndereco(endereco);
         // Insetir/Alterar Cliente, vinculando o Endereco (novo ou Existente).
         clienteRepository.save(cliente);
+    }
+
+    private String formaterCep(String cep){
+        return cep.replaceAll("\\D", "")
+                .replaceFirst("(\\d{5})(\\d{3})", "$1-$2");
     }
 }

@@ -1,5 +1,6 @@
-package lab_padroes_projeto_spring.model;
+package lab_padroes_projeto_spring.repository;
 
+import lab_padroes_projeto_spring.model.Endereco;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 
