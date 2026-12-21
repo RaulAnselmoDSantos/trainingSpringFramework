@@ -1,7 +1,11 @@
 package lab_padroes_projeto_spring.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.springframework.data.annotation.Transient;
 
 import javax.annotation.processing.Generated;
 import java.util.LinkedHashMap;
@@ -55,6 +59,7 @@ public class Endereco {
     private String gia;
     private String ddd;
     private String siafi;
+    @JdbcTypeCode(SqlTypes.JSON)
     private Map<String, Object> additionalProperties = new LinkedHashMap<String, Object>();
 
     public String getCep() {
